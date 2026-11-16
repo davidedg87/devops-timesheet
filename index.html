@@ -552,6 +552,7 @@ const CODES = [
   {code:'CHI', causale:'Chiusura aziendale'},
   {code:'FES', causale:'Festività / patrono'},
   {code:'ALL', causale:'Permesso allattamento'},
+  {code:'CUS', causale:'Altro'}, // tipo libero: la causale è il testo che scrive l'utente nel campo attività
 ];
 const CODE = Object.fromEntries(CODES.map(c => [c.code, c]));
 const codeOpts = sel => CODES.map(c => `<option value="${c.code}"${c.code === sel ? ' selected' : ''}>${c.code} · ${esc(c.causale)}</option>`).join('');
@@ -1215,7 +1216,7 @@ function exportCsv({from, to, label}) {
   const head = ['Data', 'Giorno', 'Attività', 'Task', 'Descrizione task', 'US', 'Descrizione US', 'Iterazione', 'Area', 'Codice assenza', 'Causale assenza', 'Ore', 'Commessa', 'Note'];
   const lines = rows.map(e => {
     const w = isWi(e.task) ? wi(e.task) : null, p = w?.parent ? wi(w.parent) : null;
-    return [e.date.split('-').reverse().join('/'), DOW[parseIso(e.date).getDay()], e.activity, e.task, w?.title, w?.parent, p?.title, iterName(e.task), areaName(e.task), e.absence, e.absence && CODE[e.absence]?.causale, fmt(rowHours(e)), e.commessa, e.note];
+    return [e.date.split('-').reverse().join('/'), DOW[parseIso(e.date).getDay()], e.activity, e.task, w?.title, w?.parent, p?.title, iterName(e.task), areaName(e.task), e.absence, e.absence && (e.absence === 'CUS' ? e.activity : CODE[e.absence]?.causale), fmt(rowHours(e)), e.commessa, e.note];
   });
   lines.push([], ['', '', 'Totale', '', '', '', '', '', '', '', fmt(rows.reduce((s, e) => s + rowHours(e), 0))]);
   const csv = '﻿' + [head, ...lines].map(r => r.map(cell).join(';')).join('\r\n');
@@ -1300,7 +1301,7 @@ $('content').addEventListener('click', ev => {
 function addAbsence(date, code) {
   const e = newEntry(date, {activity: CODE[code].causale, absence: code});
   mutate(() => insert(e), `${CODE[code].causale}: ${shortDate(date)}`);
-  render(); focusField(e.id, 'hours');
+  render(); focusField(e.id, code === 'CUS' ? 'activity' : 'hours');
 }
 function duplicate(id) {
   const src = find(id), e = {...src, id: crypto.randomUUID()};
@@ -1343,7 +1344,7 @@ function commit(t, extra) {
     if (f === 'absence' && e.activity === (CODE[old]?.causale ?? old)) e.activity = CODE[v].causale;
   });
   r.querySelector('[data-f=activity]').value = e.activity;
-  if (f === 'absence') t.title = CODE[v].causale;
+  if (f === 'absence') { t.title = CODE[v].causale; if (v === 'CUS' && e.activity === CODE.CUS.causale) focusField(e.id, 'activity'); }
   const tk = r.querySelector('[data-f=task]'); if (tk) tk.value = e.task ?? '';
   adoCells(r, e);
   if (isWi(e.task) && !wi(e.task)) ensureItems([e.task]).then(() => { adoCells(r, e); paintWarnings(); });

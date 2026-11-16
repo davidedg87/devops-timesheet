@@ -135,6 +135,7 @@ Se hai saltato questo passo, lo riprendi dal riquadro **Azure DevOps** in basso 
 | CHI | Chiusura aziendale |
 | FES | Festività / patrono |
 | ALL | Permesso allattamento |
+| CUS | Altro: tipo libero, la causale è il testo che scrivi tu nel campo accanto |
 
 Le festività nazionali italiane, Pasquetta compresa, sono già escluse dai giorni lavorativi.
 
