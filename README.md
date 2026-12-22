@@ -10,7 +10,7 @@ Il diario ore che si compila da solo con le ore dei tuoi task di **Azure DevOps*
 
 - **Legge le ore dai task.** Ricostruisce giorno per giorno quanto hai lavorato, dagli incrementi del *Completed Work* che hai registrato sui task, in uno o più progetti.
 - **Carica le ore sui task.** Le ore scritte nel diario e non ancora su Azure DevOps aggiornano *Completed Work* e *Remaining Work*, con una conferma prima di scrivere.
-- **Assegnati a me.** Le User Story, i task e i bug assegnati a te; sotto ogni US i tuoi task, e per ogni task l'albero fino alla sua US. In cima quelli su cui hai segnato ore più di recente.
+- **Assegnati a me.** Le User Story, i task e i bug assegnati a te; sotto ogni US i tuoi task, e per ogni task l'albero fino alla sua US. In cima le US create più di recente.
 - **Assenze a mano.** Ferie, permessi, malattia, congedi e altre causali, con il loro codice.
 - **Viste.** Diario del giorno, griglia del mese, grafici e sprint presi dalle iterazioni dei progetti.
 - **Export CSV** per settimana, mese o sprint, pronto per Excel.

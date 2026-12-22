@@ -1128,9 +1128,9 @@ async function loadMine() {
     const items = {};
     const get = async ids => {
       for (let i = 0; i < ids.length; i += 200) {
-        const r = await adoFetch(`_apis/wit/workitems?ids=${ids.slice(i, i + 200).join(',')}&fields=System.Title,System.WorkItemType,System.TeamProject,System.Parent,System.State,System.IterationPath,System.AssignedTo,System.ChangedDate,${CW},${RW}&errorPolicy=omit`);
+        const r = await adoFetch(`_apis/wit/workitems?ids=${ids.slice(i, i + 200).join(',')}&fields=System.Title,System.WorkItemType,System.TeamProject,System.Parent,System.State,System.IterationPath,System.AssignedTo,${CW},${RW}&errorPolicy=omit`);
         for (const w of r.value) if (w) { const f = w.fields; items[w.id] = {id:String(w.id), title:f['System.Title'], type:f['System.WorkItemType'], parent:f['System.Parent'] ? String(f['System.Parent']) : null,
-          state:f['System.State'], project:f['System.TeamProject'], iter:f['System.IterationPath'], who:f['System.AssignedTo']?.displayName, changed:f['System.ChangedDate'] ?? '', completed:f[CW] ?? null, remaining:f[RW] ?? null}; }
+          state:f['System.State'], project:f['System.TeamProject'], iter:f['System.IterationPath'], who:f['System.AssignedTo']?.displayName, completed:f[CW] ?? null, remaining:f[RW] ?? null}; }
       }
       for (const id of ids) items[id] ??= null; // non leggibile: non lo richiedo di nuovo
     };
@@ -1146,15 +1146,9 @@ async function loadMine() {
   } catch (err) { mineErr = err.message; adoError(err); }
   mineBusy = false; paint();
 }
-// ultimo giorno (fino a oggi) con ore nel diario, per task
-function lastWorked() {
-  const last = new Map(), k = today();
-  for (const e of data.entries) if (e.task && +e.hours > 0 && e.date <= k && e.date > (last.get(e.task) ?? '')) last.set(e.task, e.date);
-  return last;
-}
 // Albero da mostrare: ogni elemento assegnato a me con i suoi padri fino alla US. I padri non miei ci sono solo per contesto.
 function mineTree({ids, items}, closed) {
-  const nodes = new Map(), roots = new Set(), own = new Set(ids), last = lastWorked();
+  const nodes = new Map(), roots = new Set(), own = new Set(ids);
   const node = w => nodes.get(w.id) ?? nodes.set(w.id, {w, own: own.has(w.id), kids: new Set()}).get(w.id);
   for (const id of ids) {
     let w = items[id];
@@ -1163,15 +1157,10 @@ function mineTree({ids, items}, closed) {
     for (let p; !isUs(w) && (p = items[w.parent]) && !isAbove(p) && !seen.has(p.id); w = p) { seen.add(p.id); const up = node(p); up.kids.add(n); n = up; }
     roots.add(n);
   }
-  // in cima quello su cui ho segnato ore più di recente nel diario; a parità (o senza ore) i miei modificati per ultimi su DevOps.
-  // Ogni ramo vale quanto il suo elemento più recente
-  const recent = (a, b) => b.key.localeCompare(a.key) || a.w.id - b.w.id;
-  const ranked = n => {
-    const kids = [...n.kids].map(ranked).sort(recent), day = last.get(n.w.id) ?? '';
-    const key = [`${day || 0}|${n.own ? n.w.changed ?? '' : ''}`, ...kids.map(k => k.key)].sort().pop();
-    return {...n, day, kids, key};
-  };
-  return [...roots].map(ranked).sort(recent);
+  // dalla US creata più di recente: gli ID di Azure DevOps sono progressivi, quindi l'ID dà l'ordine di creazione
+  const byId = (a, b) => b.w.id - a.w.id;
+  const sorted = n => ({...n, kids: [...n.kids].sort(byId).map(sorted)});
+  return [...roots].sort(byId).map(sorted);
 }
 function wiLine(n, lvl) {
   const w = n.w, type = isUs(w) ? 'US' : w.type;
@@ -1181,7 +1170,6 @@ function wiLine(n, lvl) {
     <a class="mono" href="${adoUrl(adoOrg())}/${encodeURIComponent(w.project)}/_workitems/edit/${w.id}" target="_blank" rel="noopener" title="Apri su Azure DevOps">${w.id}</a>
     <span class="wi-title" title="${esc(w.title)}">${esc(w.title)}</span>
     <span class="wi-info">${n.own ? '' : esc(w.who ?? 'non assegnata')}</span>
-    <span class="wi-info">${n.day ? `ultime ore ${n.day === today() ? 'oggi' : shortDate(n.day)}` : ''}</span>
     <span class="wi-info">${hours}</span>
     <span class="wi-info">${esc(w.iter?.split('\\').pop())}</span>
     <span class="chip">${esc(w.state)}</span></div>` + n.kids.map(k => wiLine(k, lvl + 1)).join('');

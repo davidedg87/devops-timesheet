@@ -279,18 +279,10 @@ await check('assegnati: task → albero fino alla US (non oltre), US senza task,
   });
   await T.loadMine();
   const show = ns => ns.map(x => [+x.w.id, x.own, show(x.kids)]);
-  assert.deepEqual(show(T.mineTree(T.mine, false)), [[2, false, [[3, true, []], [5, false, [[6, true, []]]]]], [4, true, []], [7, true, []]]);
-  assert.deepEqual(show(T.mineTree(T.mine, true))[0][2].map(k => k[0]), [3, 5, 8]);
+  assert.deepEqual(show(T.mineTree(T.mine, false)), [[7, true, []], [4, true, []], [2, false, [[5, false, [[6, true, []]]], [3, true, []]]]]);
+  assert.deepEqual(show(T.mineTree(T.mine, true))[2][2].map(k => k[0]), [8, 5, 3]);
   assert.equal(asked.includes('1'), false); // la Feature sopra la US non serve
   assert.deepEqual(T.data.ado.items, {}); // niente finisce nel file
-});
-
-await check('assegnati: in cima il ramo con le ore più recenti nel diario, poi i modificati per ultimi', () => {
-  const t = T.today(), W = (id, parent, changed) => ({id, type: parent ? 'Task' : 'User Story', parent, changed, state: 'Active'});
-  const items = Object.fromEntries([W('1'), W('2', '1', '2026-01-01'), W('3'), W('4', '3', '2026-01-01'), W('5', '3', '2026-03-01'), W('6', null, '2026-02-01')].map(w => [w.id, w]));
-  T.use(file([E(T.addDays(t, -5), '2', 1), E(T.addDays(t, -1), '4', 1), E(T.addDays(t, 3), '2', 1)])); // le ore future non contano
-  const tree = T.mineTree({ids: ['2', '4', '5', '6'], items}, false);
-  assert.deepEqual(tree.map(x => [x.w.id, x.kids.map(k => k.w.id)]), [['3', ['4', '5']], ['1', ['2']], ['6', []]]);
 });
 
 console.log(`\n${n} controlli superati`);
