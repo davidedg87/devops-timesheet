@@ -1168,7 +1168,7 @@ function mineTree({ids, items}, closed) {
   const recent = (a, b) => b.key.localeCompare(a.key) || a.w.id - b.w.id;
   const ranked = n => {
     const kids = [...n.kids].map(ranked).sort(recent), day = last.get(n.w.id) ?? '';
-    const key = [`${day}|${n.own ? n.w.changed ?? '' : ''}`, ...kids.map(k => k.key)].sort().pop();
+    const key = [`${day || 0}|${n.own ? n.w.changed ?? '' : ''}`, ...kids.map(k => k.key)].sort().pop();
     return {...n, day, kids, key};
   };
   return [...roots].map(ranked).sort(recent);
