@@ -285,4 +285,12 @@ await check('assegnati: task → albero fino alla US (non oltre), US senza task,
   assert.deepEqual(T.data.ado.items, {}); // niente finisce nel file
 });
 
+await check('assegnati: in cima il ramo con le ore più recenti nel diario, poi i modificati per ultimi', () => {
+  const t = T.today(), W = (id, parent, changed) => ({id, type: parent ? 'Task' : 'User Story', parent, changed, state: 'Active'});
+  const items = Object.fromEntries([W('1'), W('2', '1', '2026-01-01'), W('3'), W('4', '3', '2026-01-01'), W('5', '3', '2026-03-01'), W('6', null, '2026-02-01')].map(w => [w.id, w]));
+  T.use(file([E(T.addDays(t, -5), '2', 1), E(T.addDays(t, -1), '4', 1), E(T.addDays(t, 3), '2', 1)])); // le ore future non contano
+  const tree = T.mineTree({ids: ['2', '4', '5', '6'], items}, false);
+  assert.deepEqual(tree.map(x => [x.w.id, x.kids.map(k => k.w.id)]), [['3', ['4', '5']], ['1', ['2']], ['6', []]]);
+});
+
 console.log(`\n${n} controlli superati`);
