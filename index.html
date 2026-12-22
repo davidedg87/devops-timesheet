@@ -310,6 +310,9 @@
   #toast.show { opacity:1; transform:translateX(-50%); pointer-events:auto; }
   #toast button { color:#71afe5; font-weight:600; }
   .gate { min-height:100vh; display:grid; place-items:center; padding:24px 16px; }
+  .boot { display:flex; align-items:center; gap:10px; color:var(--muted); }
+  .boot i { width:18px; height:18px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent); animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(1turn); } }
   .wz { width:min(640px, 100%); background:var(--card); border:1px solid var(--line); border-radius:18px; padding:28px 32px 30px; box-shadow:0 10px 40px rgba(0,0,0,.08); }
   .wz-brand { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
   .wz-brand .logo { width:40px; height:40px; border-radius:12px; } .wz-brand .logo svg { width:24px; height:24px; }
@@ -405,7 +408,9 @@
 </head>
 <body>
 
-<div class="gate" id="gate">
+<div class="gate" id="boot" role="status"><div class="boot"><i></i>Carico i tuoi dati…</div></div>
+
+<div class="gate" id="gate" hidden>
   <div class="wz">
     <div class="wz-brand"><span class="logo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10.5" r="6.5"/><path d="M10 7v3.5l2.5 1.5M8 2.5h4"/></svg></span><div><b>DevOps Timesheet</b><span>Il diario ore che si compila da Azure DevOps</span></div></div>
     <ol class="steps"><li data-step="1" class="on"><i>1</i>Dati su GitHub</li><li data-step="2"><i>2</i>Azure DevOps</li></ol>
@@ -729,11 +734,11 @@ async function openStore(s, remember) {
 }
 async function load(h) {
   if (await h.requestPermission({mode:'readwrite'}) !== 'granted') return;
-  openStore(fileStore(h), () => kv('readwrite', s => { s.put(h, 'file'); return s.delete('gh'); }));
+  return openStore(fileStore(h), () => kv('readwrite', s => { s.put(h, 'file'); return s.delete('gh'); }));
 }
 // procedura guidata: 1 = dove salvare i dati, 2 = collegare Azure DevOps
 function wzStep(n) {
-  $('app').hidden = true; $('gate').hidden = false;
+  $('boot').hidden = true; $('app').hidden = true; $('gate').hidden = false;
   $('wz1').hidden = n !== 1; $('wz2').hidden = n !== 2;
   document.querySelectorAll('.steps li').forEach(li => { li.classList.toggle('on', +li.dataset.step === n); li.classList.toggle('done', +li.dataset.step < n); });
   if (n === 1) { ghMsg(''); $('ghNew').hidden = true; $('ghGo').hidden = false; }
@@ -744,7 +749,7 @@ const backToApp = () => { $('gate').hidden = true; $('app').hidden = false; };
 
 
 function enterApp() {
-  $('gate').hidden = true; $('app').hidden = false;
+  $('boot').hidden = true; $('gate').hidden = true; $('app').hidden = false;
   view = 'diary'; render(); scrollToDay(today(), false);
 }
 // base = il file come l'ho letto o scritto l'ultima volta: confrontandolo con data so cosa ho cambiato io
@@ -800,10 +805,10 @@ if (location.hash.startsWith('#gh=')) history.replaceState(null, '', location.pa
 (fromLink?.repo && fromLink.token ? kv('readwrite', s => s.put(fromLink, 'gh')) : Promise.resolve())
   .then(() => Promise.all([kv('readonly', s => s.get('gh')), kv('readonly', s => s.get('file'))])).then(async ([gh, h]) => {
   if (gh) { gh = await followRename(gh); return openStore(ghStore(gh)).catch(err => { $('ghMsg').textContent = ''; wzStep(1); toast('GitHub: ' + err.message); }); }
-  if (!h) return;
+  if (!h) return wzStep(1); // nessuna configurazione: solo adesso mostro la procedura guidata
   if (await h.queryPermission({mode:'readwrite'}) === 'granted') return load(h);
   wzStep(1); $('reopen').hidden = false; $('reopen').onclick = () => load(h); $('reopen').focus();
-}).catch(() => {});
+}).catch(() => wzStep(1));
 // uscendo dalla pagina salvo subito, senza aspettare; rientrando rileggo, perché un altro PC può aver salvato
 document.addEventListener('visibilitychange', async () => {
   if (!store) return;
