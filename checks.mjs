@@ -20,7 +20,7 @@ let T;
 (function () {
   eval(src + `;T = {applyUpdates, unlogged, merge, migrated, adoSprints, iterHours, syncSince, today, addDays, reindex, ghStore, b64enc, b64dec,
     setStore: (s, v, b) => { store = s; ver = v; base = b; }, flush, get data() { return data; }, get H() { return H; },
-    linkCfg, savePatRemote, orgName, splitProjects, setPat: p => { pat = p; },
+    linkCfg, savePatRemote, loadMine, mineTree, get mine() { return mine; }, orgName, splitProjects, setPat: p => { pat = p; },
     use: d => { data = migrated(d); reindex(); return data; }, setFetch: f => { adoFetch = f; }};`);
 })();
 
@@ -263,6 +263,26 @@ await check('PAT Azure DevOps salvato nel repo privato, e riscritto solo se camb
   await T.savePatRemote(); assert.equal(repo.puts, 1);       // stesso PAT: nessun commit in più
   T.setPat('pat-2'); await T.savePatRemote();
   assert.deepEqual([JSON.parse(repo.text).adoPat, repo.puts], ['pat-2', 2]);
+});
+
+// ---------- assegnati a me ----------
+await check('assegnati: task → albero fino alla US (non oltre), US senza task, chiusi nascosti', async () => {
+  const W = (id, type, parent, state = 'Active') => ({id, fields: {'System.Title': `t${id}`, 'System.WorkItemType': type, 'System.Parent': parent, 'System.State': state}});
+  const all = Object.fromEntries([W(1, 'Feature'), W(2, 'User Story', 1), W(3, 'Task', 2), W(4, 'User Story', 1), W(5, 'Bug', 2), W(6, 'Task', 5),
+    W(7, 'Task'), W(8, 'Task', 2, 'Closed')].map(w => [w.id, w]));
+  const asked = [];
+  T.use(file([], {devops: {org: 'o', projects: ['P']}})); T.setPat('p');
+  T.setFetch(async path => {
+    if (path.endsWith('wiql')) return {workItems: [3, 4, 6, 7, 8].map(id => ({id}))};
+    const ids = path.match(/ids=([\d,]+)/)[1].split(','); asked.push(...ids);
+    return {value: ids.map(id => all[id])};
+  });
+  await T.loadMine();
+  const show = ns => ns.map(x => [+x.w.id, x.own, show(x.kids)]);
+  assert.deepEqual(show(T.mineTree(T.mine, false)), [[2, false, [[3, true, []], [5, false, [[6, true, []]]]]], [4, true, []], [7, true, []]]);
+  assert.deepEqual(show(T.mineTree(T.mine, true))[0][2].map(k => k[0]), [3, 5, 8]);
+  assert.equal(asked.includes('1'), false); // la Feature sopra la US non serve
+  assert.deepEqual(T.data.ado.items, {}); // niente finisce nel file
 });
 
 console.log(`\n${n} controlli superati`);
